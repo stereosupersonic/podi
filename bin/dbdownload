@@ -1,11 +1,65 @@
 #!/usr/bin/env bash
+# Downloads the newest production database dump from the restic backup in S3.
+#
+#   bin/dbdownload [file]      default: latest.dump in the app root
+#
+# Reads the repository and the restic image from config/deploy.yml (accessory
+# backup_offsite) and RESTIC_PASSWORD, BACKUP_AWS_ACCESS_KEY_ID and
+# BACKUP_AWS_SECRET_ACCESS_KEY from .kamal/secrets. Runs restic through Docker,
+# in the same image as the server, and needs no access to the server.
 
 set -Eeuo pipefail
-# filename=YYYY-MM-DD_HH-MM-SS.dump
-dump_file_name="$(date +'%Y-%m-%d_%H-%M-%S').dump"
 
-echo "create dump file"
-heroku pg:backups:capture --app wartenberger
+app_root="$(cd "$(dirname "$0")/.." && pwd)"
+deploy_file="$app_root/config/deploy.yml"
+secrets_file="$app_root/.kamal/secrets"
+target_file="${1:-$app_root/latest.dump}"
 
-echo "download dump file"
-heroku pg:backups:download --app wartenberger --output "$dump_file_name"
+docker info >/dev/null 2>&1 || { echo "Docker is not running" >&2; exit 1; }
+[ -f "$secrets_file" ] || { echo "not found: $secrets_file" >&2; exit 1; }
+
+# Value of KEY=value in .kamal/secrets, without surrounding quotes.
+secret() {
+  local value
+  value=$(grep -E "^$1=" "$secrets_file" | tail -1 | cut -d= -f2-)
+  value="${value%\"}"; value="${value#\"}"
+  value="${value%\'}"; value="${value#\'}"
+  if [ -z "$value" ]; then
+    echo "$1 is missing in $secrets_file" >&2
+    exit 1
+  fi
+  printf '%s' "$value"
+}
+
+# Value of a key in the backup_offsite accessory of config/deploy.yml.
+backup_setting() {
+  awk -v key="$1:" '/^  backup_offsite:/ {found=1} found && $1 == key {print $2; exit}' "$deploy_file"
+}
+
+RESTIC_REPOSITORY=$(backup_setting RESTIC_REPOSITORY)
+restic_image=$(backup_setting image)
+[ -n "$RESTIC_REPOSITORY" ] && [ -n "$restic_image" ] ||
+  { echo "no backup_offsite accessory in $deploy_file" >&2; exit 1; }
+
+RESTIC_PASSWORD=$(secret RESTIC_PASSWORD)
+AWS_ACCESS_KEY_ID=$(secret BACKUP_AWS_ACCESS_KEY_ID)
+AWS_SECRET_ACCESS_KEY=$(secret BACKUP_AWS_SECRET_ACCESS_KEY)
+export RESTIC_REPOSITORY RESTIC_PASSWORD AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY
+
+# The variables are passed by name only, so their values never show up in `ps`.
+restic() {
+  docker run --rm --entrypoint restic \
+    -e RESTIC_REPOSITORY -e RESTIC_PASSWORD -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY \
+    "$restic_image" "$@"
+}
+
+echo "Repository: $RESTIC_REPOSITORY ($restic_image)"
+restic snapshots --latest 1 --compact
+
+# Dump names start with the date, so the last one sorted is the newest.
+dump_path=$(restic ls latest | grep -E '\.dmp$' | sort | tail -1)
+[ -n "$dump_path" ] || { echo "no .dmp file in the latest snapshot" >&2; exit 1; }
+
+echo "Downloading $dump_path"
+restic dump latest "$dump_path" > "$target_file"
+echo "Saved $target_file ($(du -h "$target_file" | cut -f1))"

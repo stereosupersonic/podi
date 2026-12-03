@@ -254,7 +254,13 @@ ssh podi 'docker exec podi-backup_offsite restic snapshots'
 
 ### Restoring
 
-Fetch a dump from S3. Through the running container (`restic ls latest` lists the files of a snapshot,
+`bin/dbdownload [file]` fetches the newest dump from S3 into `latest.dump` (or `file`). It reads the
+repository and the credentials from `config/deploy.yml` and `.kamal/secrets` and runs restic through
+Docker, in the image the server uses. `bin/dbsync` calls it and imports `latest.dump` into
+`podi_development`; that needs a local `pg_restore` of version 17 or newer, as the dumps come from
+Postgres 17.
+
+Fetch a dump by hand through the running container (`restic ls latest` lists the files of a snapshot,
 `latest` can be any snapshot ID):
 
 ```bash
