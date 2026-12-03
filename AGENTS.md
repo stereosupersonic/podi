@@ -204,3 +204,88 @@ A merge to `master` triggers `.github/workflows/deploy.yml` once CI has passed. 
 running `bin/jobs`, and Postgres and Redis as accessories. Secrets come from `.kamal/secrets`.
 
 Useful Kamal aliases: `bin/kamal console`, `bin/kamal logs`, `bin/kamal shell`, `bin/kamal dbc`.
+
+## Backups
+
+The database is backed up nightly in two stages, both Kamal accessories in `config/deploy.yml`:
+
+| Time | Accessory | What it does |
+|---|---|---|
+| 02:00 | `postgres_backup` (`kartoza/pg-backup:17-3.5`) | `pg_dump` of `podi_production` into `/home/stereosonic/backups/podi` on the host, kept 30 days |
+| 04:00 | `backup_offsite` (`mazzolino/restic:1.8.2`) | uploads that folder with restic to `s3://podi-backup/podi` (eu-west-1), then pings uptime-kuma |
+
+- Only `podi_production` is dumped. Cache and queue databases are rebuilt by the app. Audio and images
+  live in S3 through Active Storage and are not part of this backup
+- restic encrypts on the host and keeps 7 daily, 4 weekly and 12 monthly snapshots (`forget --prune`).
+  The bucket has versioning on and deletes noncurrent versions after 30 days. The backup key may not
+  delete old versions, so a compromised host cannot destroy the history
+- A successful upload calls `KUMA_PUSH_URL`. The uptime-kuma push monitor "Backup podi" alerts when no
+  ping arrives within 25 hours, which covers a failed upload, a stopped container and a lost host
+- Dump file names carry the container's UTC time: `2026-12-03_02:00:01.podi_production.dmp`
+
+### Secrets
+
+In `.kamal/secrets`, and as GitHub repository secrets for the deploy workflow:
+
+| Secret | Purpose |
+|---|---|
+| `POSTGRES_PASS` | pg_dump password, same value as `POSTGRES_PASSWORD` |
+| `RESTIC_PASSWORD` | encrypts the restic repository. **Without it no backup can be read**; keep a copy in the password manager |
+| `BACKUP_AWS_ACCESS_KEY_ID`, `BACKUP_AWS_SECRET_ACCESS_KEY` | IAM user `podi-backup`: list, get, put and delete on the bucket `podi-backup` only |
+| `KUMA_PUSH_URL` | push URL of the uptime-kuma monitor |
+
+### Changing the accessories
+
+`bin/kamal deploy` never touches accessories. A change to either block takes effect only through
+`bin/kamal accessory reboot <name>` (or `boot` for a new one). `reboot` stops and removes the container
+before it boots the new one, and does not roll back when booting fails: check
+`docker ps -a | grep backup` on the host afterwards.
+
+`/home/stereosonic/backups` must belong to `stereosonic`, or Kamal cannot create the `podi` folder in it
+(`mkdir: Permission denied`). Docker creates a missing bind-mount folder as root.
+
+### Running a backup now
+
+```bash
+ssh podi 'docker exec podi-postgres_backup /backup-scripts/backups.sh'   # fresh dump
+ssh podi 'docker exec podi-backup_offsite backup'                        # upload it, ping uptime-kuma
+ssh podi 'docker exec podi-backup_offsite restic snapshots'
+```
+
+### Restoring
+
+Fetch a dump from S3. Through the running container (`restic ls latest` lists the files of a snapshot,
+`latest` can be any snapshot ID):
+
+```bash
+ssh podi 'docker exec podi-backup_offsite restic dump latest "/data/dumps/<dump>.dmp"' > podi.dmp
+```
+
+Without the host, from any machine with `brew install restic`:
+
+```bash
+export RESTIC_REPOSITORY=s3:s3.eu-west-1.amazonaws.com/podi-backup/podi
+read -s -p "AWS key id: " AWS_ACCESS_KEY_ID; echo; export AWS_ACCESS_KEY_ID
+read -s -p "AWS secret: " AWS_SECRET_ACCESS_KEY; echo; export AWS_SECRET_ACCESS_KEY
+read -s -p "restic password: " RESTIC_PASSWORD; echo; export RESTIC_PASSWORD
+restic snapshots
+restic dump latest "/data/dumps/<dump>.dmp" > podi.dmp
+```
+
+Restore it into a throwaway Postgres first and check it. Use `--mount`, not `-v`: the colons in the
+dump name break `-v`.
+
+```bash
+docker run -d --rm --name podi-restore -e POSTGRES_HOST_AUTH_METHOD=trust \
+  --mount type=bind,source="$PWD/podi.dmp",target=/restore.dmp,readonly postgres:17
+docker exec podi-restore createdb -U postgres podi_restore
+docker exec podi-restore pg_restore -U postgres -d podi_restore --no-owner /restore.dmp
+docker exec podi-restore psql -U postgres -d podi_restore -c "select count(*) from episodes"
+docker stop podi-restore
+```
+
+Restoring into production overwrites the live data: restore into a new database, check it, then point
+the app at it. Never `pg_restore --clean` into `podi_production` in passing.
+
+The full path, from S3 into a throwaway database with row counts compared to production, was last
+tested on 2026-12-03.
