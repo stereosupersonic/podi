@@ -149,4 +149,22 @@ accessories:
       secret:
         - POSTGRES_PASS
     directories:
-      - /home/stereosonic/backups:/backups
+      - /home/stereosonic/backups/podi:/backups
+
+  backup_offsite:
+    image: mazzolino/restic:1.8.2
+    host: <%= server_ip %>
+    env:
+      clear:
+        RESTIC_REPOSITORY: s3:s3.eu-west-1.amazonaws.com/podi-backup/podi
+        RESTIC_BACKUP_SOURCES: /data/dumps
+        BACKUP_CRON: "0 0 4 * * *" # Daily at 4 AM (with seconds), after the 2 AM dump
+        RESTIC_FORGET_ARGS: --keep-daily 7 --keep-weekly 4 --keep-monthly 12 --prune
+        POST_COMMANDS_SUCCESS: curl -fsS -m 10 "$KUMA_PUSH_URL" # uptime-kuma alerts when this push is missing
+      secret:
+        - RESTIC_PASSWORD
+        - AWS_ACCESS_KEY_ID:BACKUP_AWS_ACCESS_KEY_ID
+        - AWS_SECRET_ACCESS_KEY:BACKUP_AWS_SECRET_ACCESS_KEY
+        - KUMA_PUSH_URL
+    volumes:
+      - /home/stereosonic/backups/podi:/data/dumps:ro
