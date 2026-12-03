@@ -158,6 +158,7 @@ accessories:
       clear:
         RESTIC_REPOSITORY: s3:s3.eu-west-1.amazonaws.com/podi-backup/podi
         RESTIC_BACKUP_SOURCES: /data/dumps
+        RESTIC_BACKUP_ARGS: --host podi # The container hostname changes on every reboot; forget groups by host
         BACKUP_CRON: "0 0 4 * * *" # Daily at 4 AM (with seconds), after the 2 AM dump
         RESTIC_FORGET_ARGS: --keep-daily 7 --keep-weekly 4 --keep-monthly 12 --prune
         POST_COMMANDS_SUCCESS: curl -fsS -m 10 "$KUMA_PUSH_URL" # uptime-kuma alerts when this push is missing
