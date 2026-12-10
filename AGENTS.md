@@ -207,20 +207,23 @@ Useful Kamal aliases: `bin/kamal console`, `bin/kamal logs`, `bin/kamal shell`, 
 
 ## Backups
 
-The database is backed up nightly in two stages, both Kamal accessories in `config/deploy.yml`:
+The database is backed up nightly in two stages, both Kamal accessories in `config/deploy.yml` (times in UTC):
 
 | Time | Accessory | What it does |
 |---|---|---|
 | 02:00 | `postgres_backup` (`kartoza/pg-backup:17-3.5`) | `pg_dump` of `podi_production` into `/home/stereosonic/backups/podi` on the host, kept 30 days |
-| 04:00 | `backup_offsite` (`mazzolino/restic:1.8.2`) | uploads that folder with restic to `s3://podi-backup/podi` (eu-west-1), then pings uptime-kuma |
+| 04:00 | `backup_offsite` (`rclone/rclone`, `crond` runs `config/backup/upload.sh` from `config/backup/crontab`) | uploads the newest dump unencrypted to `s3://podi-backup` (eu-west-1), then pings uptime-kuma |
 
 - Only `podi_production` is dumped. Cache and queue databases are rebuilt by the app. Audio and images
   live in S3 through Active Storage and are not part of this backup
-- restic encrypts on the host and keeps 7 daily, 4 weekly and 12 monthly snapshots (`forget --prune`).
-  The bucket has versioning on and deletes noncurrent versions after 30 days. The backup key may not
-  delete old versions, so a compromised host cannot destroy the history
-- A successful upload calls `KUMA_PUSH_URL`. The uptime-kuma push monitor "Backup podi" alerts when no
-  ping arrives within 25 hours, which covers a failed upload, a stopped container and a lost host
+- The dump goes to `daily/`, on Sundays also to `weekly/`, on the 1st also to `monthly/`. The bucket's
+  lifecycle rules delete `daily/` after 7 days, `weekly/` after 35 and `monthly/` after 365, and older
+  versions after 30
+- The IAM user behind the backup key may only list, read and write this bucket, never delete, so a
+  compromised host cannot remove a backup. The backups are unencrypted: anyone with that key or access to
+  the AWS account can read them
+- The uptime-kuma push monitor "Backup podi" alerts when no ping arrives within 25 hours: a failed upload,
+  a stopped container or a lost host. The script pings only when the upload worked
 - Dump file names carry the container's UTC time: `2026-12-03_02:00:01.podi_production.dmp`
 
 ### Secrets
@@ -230,8 +233,7 @@ In `.kamal/secrets`, and as GitHub repository secrets for the deploy workflow:
 | Secret | Purpose |
 |---|---|
 | `POSTGRES_PASS` | pg_dump password, same value as `POSTGRES_PASSWORD` |
-| `RESTIC_PASSWORD` | encrypts the restic repository. **Without it no backup can be read**; keep a copy in the password manager |
-| `BACKUP_AWS_ACCESS_KEY_ID`, `BACKUP_AWS_SECRET_ACCESS_KEY` | IAM user `podi-backup`: list, get, put and delete on the bucket `podi-backup` only |
+| `BACKUP_AWS_ACCESS_KEY_ID`, `BACKUP_AWS_SECRET_ACCESS_KEY` | IAM user `podi-backup`: list, get and put on the bucket `podi-backup` only |
 | `KUMA_PUSH_URL` | push URL of the uptime-kuma monitor |
 
 ### Changing the accessories
@@ -242,49 +244,35 @@ before it boots the new one, and does not roll back when booting fails: check
 `docker ps -a | grep backup` on the host afterwards.
 
 `/home/stereosonic/backups` must belong to `stereosonic`, or Kamal cannot create the `podi` folder in it
-(`mkdir: Permission denied`). Docker creates a missing bind-mount folder as root.
+(`mkdir: Permission denied`). Docker creates a missing bind-mount folder as root. busybox `crond` ignores
+a crontab that root doesn't own, and Kamal uploads files as `stereosonic`, so the container installs the
+crontab with `crontab` at start.
 
 ### Running a backup now
 
 ```bash
 ssh podi 'docker exec podi-postgres_backup /backup-scripts/backups.sh'   # fresh dump
-ssh podi 'docker exec podi-backup_offsite backup'                        # upload it, ping uptime-kuma
-ssh podi 'docker exec podi-backup_offsite restic snapshots'
+ssh podi 'docker exec podi-backup_offsite sh /backup/upload.sh'          # upload it, ping uptime-kuma
+ssh podi 'docker exec podi-backup_offsite rclone lsf s3:podi-backup/daily/'
+ssh podi 'docker logs podi-backup_offsite'
 ```
 
 ### Restoring
 
-`bin/dbdownload [file]` fetches the newest dump from S3 into `latest.dump` (or `file`). It reads the
-repository and the credentials from `config/deploy.yml` and `.kamal/secrets` and runs restic through
-Docker, in the image the server uses. `bin/dbsync` calls it and imports `latest.dump` into
-`podi_development` (creating it if needed); that needs a local `pg_restore` of version 17 or newer, as the
-dumps come from Postgres 17 (`brew install libpq`, with `/opt/homebrew/opt/libpq/bin` early in `PATH`).
-`bin/dbsync --server` dumps the live production database over SSH instead.
-
-Fetch a dump by hand through the running container (`restic ls latest` lists the files of a snapshot,
-`latest` can be any snapshot ID):
-
-```bash
-ssh podi 'docker exec podi-backup_offsite restic dump latest "/data/dumps/<dump>.dmp"' > podi.dmp
-```
-
-Without the host, from any machine with `brew install restic`:
-
-```bash
-export RESTIC_REPOSITORY=s3:s3.eu-west-1.amazonaws.com/podi-backup/podi
-read -s -p "AWS key id: " AWS_ACCESS_KEY_ID; echo; export AWS_ACCESS_KEY_ID
-read -s -p "AWS secret: " AWS_SECRET_ACCESS_KEY; echo; export AWS_SECRET_ACCESS_KEY
-read -s -p "restic password: " RESTIC_PASSWORD; echo; export RESTIC_PASSWORD
-restic snapshots
-restic dump latest "/data/dumps/<dump>.dmp" > podi.dmp
-```
+`bin/dbdownload [file]` fetches the newest dump from S3 into `latest.dump` (or `file`), without access to
+the host. It reads the bucket and the credentials from `config/deploy.yml` and `.kamal/secrets` and runs
+rclone through Docker, in the image the server uses. Older dumps can be downloaded in the AWS console.
+`bin/dbsync` calls it and imports `latest.dump` into `podi_development` (creating it if needed); that needs
+a local `pg_restore` of version 17 or newer, as the dumps come from Postgres 17 (`brew install libpq`, with
+`/opt/homebrew/opt/libpq/bin` early in `PATH`). `bin/dbsync --server` dumps the live production database
+over SSH instead.
 
 Restore it into a throwaway Postgres first and check it. Use `--mount`, not `-v`: the colons in the
 dump name break `-v`.
 
 ```bash
 docker run -d --rm --name podi-restore -e POSTGRES_HOST_AUTH_METHOD=trust \
-  --mount type=bind,source="$PWD/podi.dmp",target=/restore.dmp,readonly postgres:17
+  --mount type=bind,source="$PWD/latest.dump",target=/restore.dmp,readonly postgres:17
 docker exec podi-restore createdb -U postgres podi_restore
 docker exec podi-restore pg_restore -U postgres -d podi_restore --no-owner /restore.dmp
 docker exec podi-restore psql -U postgres -d podi_restore -c "select count(*) from episodes"
@@ -293,6 +281,3 @@ docker stop podi-restore
 
 Restoring into production overwrites the live data: restore into a new database, check it, then point
 the app at it. Never `pg_restore --clean` into `podi_production` in passing.
-
-The full path, from S3 into a throwaway database with row counts compared to production, was last
-tested on 2026-12-03.

@@ -152,20 +152,28 @@ accessories:
       - /home/stereosonic/backups/podi:/backups
 
   backup_offsite:
-    image: mazzolino/restic:1.8.2
+    image: rclone/rclone:1.76.0
     host: <%= server_ip %>
+    options:
+      entrypoint: /bin/sh
+    # crond runs config/backup/upload.sh on the schedule in config/backup/crontab. It ignores a crontab
+    # that root doesn't own, and Kamal uploads files as the SSH user, so `crontab` installs a root-owned copy.
+    cmd: -c "crontab /backup/crontab && exec crond -f -l 2"
     env:
       clear:
-        RESTIC_REPOSITORY: s3:s3.eu-west-1.amazonaws.com/podi-backup/podi
-        RESTIC_BACKUP_SOURCES: /data/dumps
-        RESTIC_BACKUP_ARGS: --host podi # The container hostname changes on every reboot; forget groups by host
-        BACKUP_CRON: "0 0 4 * * *" # Daily at 4 AM (with seconds), after the 2 AM dump
-        RESTIC_FORGET_ARGS: --keep-daily 7 --keep-weekly 4 --keep-monthly 12 --prune
-        POST_COMMANDS_SUCCESS: curl -fsS -m 10 "$KUMA_PUSH_URL" # uptime-kuma alerts when this push is missing
+        BUCKET: podi-backup # eu-west-1
+        RCLONE_CONFIG: /dev/null # No config file: the remote "s3" comes from the variables below
+        RCLONE_CONFIG_S3_TYPE: s3
+        RCLONE_CONFIG_S3_PROVIDER: AWS
+        RCLONE_CONFIG_S3_ENV_AUTH: true
+        RCLONE_CONFIG_S3_REGION: eu-west-1
+        RCLONE_CONFIG_S3_NO_CHECK_BUCKET: true # The IAM user may not create buckets
       secret:
-        - RESTIC_PASSWORD
         - AWS_ACCESS_KEY_ID:BACKUP_AWS_ACCESS_KEY_ID
         - AWS_SECRET_ACCESS_KEY:BACKUP_AWS_SECRET_ACCESS_KEY
         - KUMA_PUSH_URL
+    files:
+      - config/backup/upload.sh:/backup/upload.sh
+      - config/backup/crontab:/backup/crontab
     volumes:
       - /home/stereosonic/backups/podi:/data/dumps:ro

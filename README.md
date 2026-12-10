@@ -3,7 +3,7 @@
 ===========
 # Podi
 
-podcast hosting
+podcast hosting made easy
 
 ## setup sidemap
 
