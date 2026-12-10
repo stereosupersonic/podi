@@ -7,11 +7,12 @@
 # / --server                      dump the live production database over SSH instead
 # / --help                        show usage message
 #
-# Needs pg_restore of at least the Postgres major version of production (17).
+# Needs dropdb, createdb and a pg_restore of at least the Postgres major version of production (17).
 # --server reads the host, SSH user and database of the postgres accessory from config/deploy.yml.
 
 require "yaml"
 require "erb"
+require "json"
 
 if ARGV.include?("help") || ARGV.include?("--help")
   system "grep '^# /' <'#{__FILE__}' |cut -c5-"
@@ -23,14 +24,14 @@ def safe_system(cmd, env: {})
   raise "ERROR during: '#{cmd}'" if $? != 0
 end
 
-def load_config(name)
-  file = File.expand_path(File.join(File.dirname(__FILE__), "..", "config", name))
-  # The builder's DEPLOY_TIMESTAMP in deploy.yml parses as a Time.
-  YAML.load(ERB.new(File.read(file)).result, aliases: true, permitted_classes: [ Time ])
+def deploy_config
+  deploy_file = File.expand_path(File.join(File.dirname(__FILE__), "..", "config", "deploy.yml"))
+  # The builder's DEPLOY_TIMESTAMP parses as a Time.
+  YAML.load(ERB.new(File.read(deploy_file)).result, aliases: true, permitted_classes: [ Time ])
 end
 
 def dump_from_server(dump_file_name)
-  deploy = load_config("deploy.yml")
+  deploy = deploy_config
   postgres = deploy["accessories"]["postgres"]
   database = postgres["env"]["clear"]["POSTGRES_DB"]
 
@@ -40,8 +41,14 @@ def dump_from_server(dump_file_name)
               "--no-owner --no-acl #{database}' > #{dump_file_name}")
 end
 
-development = load_config("database.yml")["development"]
-development = development["primary"] if development.key?("primary") # multi-database setup
+# Through Rails, as database.yml may use Rails in its ERB; "primary" is the main database of every setup.
+output = IO.popen([ "bin/rails", "runner", <<~RUBY ], &:read)
+  config = ActiveRecord::Base.configurations.configs_for(env_name: "development", name: "primary")
+  puts config.configuration_hash.to_json
+RUBY
+raise "ERROR reading the development database config" unless $?.success?
+
+development = JSON.parse(output.lines.last) # the JSON is the last line, after any boot output
 
 if ARGV.include?("--server")
   dump_file_name = "latest.dump"
@@ -53,18 +60,25 @@ else
   safe_system("bin/dbdownload")
 end
 
-safe_system "bin/rails db:create"
+postgres_pw = development["password"] ? { "PGPASSWORD" => development["password"].to_s } : {}
+connection = "#{' -U ' + development['username'] if development['username']} " \
+             "#{' -h ' + development['host'] if development['host']} " \
+             "#{' -p ' + development['port'].to_s if development['port']} "
+
+# Reads the dump's table of contents before the database is dropped: an old pg_restore or a broken file stops here.
+safe_system("pg_restore --list #{dump_file_name} > /dev/null")
+
+# A new database instead of pg_restore --clean, which cannot drop what only the local database has (tables of a
+# branch, say) and stops on what depends on it. --force ends open connections, of bin/dev for example.
+puts "recreate #{development['database']}"
+safe_system("dropdb --force --if-exists #{connection} #{development['database']}", env: postgres_pw)
+safe_system("createdb #{connection} #{development['database']}", env: postgres_pw)
 
 puts "start import dump file"
-postgres_pw = development["password"] ? { "PGPASSWORD" => development["password"].to_s } : {}
-
-# --if-exists lets --clean skip objects the development database doesn't have, so any error is a real one.
-safe_system("pg_restore --clean --if-exists --no-acl --no-owner " \
-            "#{' -U ' + development['username'] if development['username']} " \
-            "#{' -h ' + development['host'] if development['host']} " \
-            "#{' -p ' + development['port'].to_s if development['port']} " \
-            " -d #{development['database']} #{dump_file_name}",
+safe_system("pg_restore --no-acl --no-owner #{connection} -d #{development['database']} #{dump_file_name}",
             env: postgres_pw)
 
+# The dump records "production" in ar_internal_metadata, and Rails refuses destructive tasks on such a database.
+safe_system "bin/rails db:environment:set RAILS_ENV=development"
 safe_system "bin/rails db:migrate --trace"
 safe_system "bin/rails db:test:prepare --trace" unless ENV["RAILS_ENV"].to_s == "production"
