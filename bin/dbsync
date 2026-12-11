@@ -25,7 +25,7 @@ def safe_system(cmd, env: {})
 end
 
 def deploy_config
-  deploy_file = File.expand_path(File.join(File.dirname(__FILE__), "..", "config", "deploy.yml"))
+  deploy_file = "config/deploy.yml"
   # The builder's DEPLOY_TIMESTAMP parses as a Time.
   YAML.load(ERB.new(File.read(deploy_file)).result, aliases: true, permitted_classes: [ Time ])
 end
