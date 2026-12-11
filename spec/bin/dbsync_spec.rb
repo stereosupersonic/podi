@@ -2,8 +2,8 @@ require "rails_helper"
 require "open3"
 
 RSpec.describe "bin/dbsync" do
-  # Runs in an app folder of its own, where bin/rails and bin/dbdownload are fakes, and ssh and the
-  # PostgreSQL client tools come first in PATH. Each fake records its call in calls.log;
+  # Runs in an app folder of its own, where bin/rails, bin/dbdownload and config/deploy.yml are fakes, and ssh
+  # and the PostgreSQL client tools come first in PATH. Each fake records its call in calls.log;
   # pg_restore exits with PG_RESTORE_STATUS, and with DUMP_STATUS when it only lists the dump.
   def fake_app(directory)
     write_command(directory, "bin/rails", <<~BASH)
@@ -11,6 +11,7 @@ RSpec.describe "bin/dbsync" do
       if [ "$1" = "runner" ]; then echo '{"database":"podi_development","host":"localhost"}'; fi
     BASH
     write_command(directory, "bin/dbdownload", %(echo "dbdownload" >> "#{directory}/calls.log"))
+    write_deploy_config(directory)
     write_command(directory, "fakes/pg_restore", <<~BASH)
       echo "pg_restore $*" >> "#{directory}/calls.log"
       if [ "$1" = "--list" ]; then exit "${DUMP_STATUS}"; fi
@@ -19,6 +20,21 @@ RSpec.describe "bin/dbsync" do
     %w[ssh dropdb createdb].each do |command|
       write_command(directory, "fakes/#{command}", %(echo "#{command} $*" >> "#{directory}/calls.log"))
     end
+  end
+
+  def write_deploy_config(directory)
+    FileUtils.mkdir_p("#{directory}/config")
+    File.write("#{directory}/config/deploy.yml", <<~YAML)
+      service: fakeapp
+      ssh:
+        user: deployer
+      accessories:
+        postgres:
+          host: db.example.test
+          env:
+            clear:
+              POSTGRES_DB: fakeapp_production
+    YAML
   end
 
   def write_command(directory, name, body)
@@ -86,7 +102,8 @@ RSpec.describe "bin/dbsync" do
       _output, status = sync(directory, "--server")
 
       expect(status).to be_success
-      expect(calls(directory)).to include("ssh", "pg_dump", "podi_production")
+      expect(calls(directory)).to include("ssh deployer@db.example.test", "fakeapp-postgres pg_dump")
+      expect(calls(directory)).to include("fakeapp_production")
       expect(calls(directory)).to include("-d podi_development latest.dump")
       expect(calls(directory)).not_to include("dbdownload")
     end
