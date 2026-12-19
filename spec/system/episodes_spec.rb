@@ -39,6 +39,24 @@ describe "Episodes", type: :system do
       expect(page).to have_meta "og:audio", "http://wartenberger.test.com/episodes/001-blah-test.mp3"
     end
 
+    it "links the episode's YouTube video" do
+      create(:episode, title: "Blah Test", number: 1, youtube_url: "https://youtu.be/dQw4w9WgXcQ")
+
+      visit "/episodes/001-blah-test"
+
+      expect(page).to have_link "Watch on YouTube", href: "https://youtu.be/dQw4w9WgXcQ"
+    end
+
+    context "without a YouTube video" do
+      it "shows no YouTube link" do
+        create(:episode, title: "Blah Test", number: 1)
+
+        visit "/episodes/001-blah-test"
+
+        expect(page).to have_no_link "Watch on YouTube"
+      end
+    end
+
     it "gets an inactive epsiode by slug" do
       create(:episode, title: "Blah Test", number: 1, active: false)
 

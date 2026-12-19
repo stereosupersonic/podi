@@ -9,6 +9,12 @@
 
 = render "shared/episode_show", episode: @episode
 
+- if @episode.youtube_url
+  .text-center.pb-4
+    = link_to(@episode.youtube_url, class: "btn btn-secondary rounded-pill") do
+      %i.fab.fa-youtube
+      = t("episodes.show.watch_on_youtube")
+
 .site-section.bg-light
   .container-fluid
     .row

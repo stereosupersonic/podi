@@ -46,7 +46,7 @@
 
           %td
             - if episode.youtube_url
-              = link_to episode.youtube_views_formatted, episode.youtube_url
+              = link_to episode.youtube_views_formatted, episode_path(episode)
           %td= episode.published_on
           %td= edit_button edit_admin_episode_path(episode)
           %td= show_button episode_path(episode)

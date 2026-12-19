@@ -32,6 +32,8 @@
 de:
   title: "Titel"
   episodes:
+    show:
+      watch_on_youtube: "Auf YouTube ansehen"
     search:
       placeholder: "Episoden durchsuchen..."
       results_count:

@@ -246,7 +246,7 @@ describe "Administrate Episodes", type: :system do
       fill_in "Youtube url", with: "https://youtu.be/dQw4w9WgXcQ"
       click_on "Save"
       expect(page).to have_content "Episode was successfully updated."
-      within("#episode-#{episode.id}") { expect(page).to have_link "not fetched", href: "https://youtu.be/dQw4w9WgXcQ" }
+      within("#episode-#{episode.id}") { expect(page).to have_link "not fetched", href: "/episodes/#{episode.slug}" }
 
       allow(FetchYoutubeViews).to receive(:call).and_return("dQw4w9WgXcQ" => 12_345)
       click_on "Fetch all YouTube views"
@@ -254,7 +254,7 @@ describe "Administrate Episodes", type: :system do
       perform_enqueued_jobs_now!
 
       visit "/admin/episodes"
-      within("#episode-#{episode.id}") { expect(page).to have_link "12,345", href: "https://youtu.be/dQw4w9WgXcQ" }
+      within("#episode-#{episode.id}") { expect(page).to have_link "12,345", href: "/episodes/#{episode.slug}" }
     end
 
     it "edits tags on an episode" do
