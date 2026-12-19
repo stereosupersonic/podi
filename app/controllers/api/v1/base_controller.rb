@@ -13,6 +13,10 @@ module Api
         render_error :bad_request, error: "bad_request", message: "Missing parameter: #{error.param}"
       end
 
+      rescue_from ActiveRecord::RecordNotFound do |error|
+        render_error :not_found, error: "not_found", message: "#{error.model} not found"
+      end
+
       private
 
       attr_reader :current_api_token

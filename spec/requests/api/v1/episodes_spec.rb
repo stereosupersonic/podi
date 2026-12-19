@@ -194,5 +194,144 @@ RSpec.describe "API v1 episodes", type: :request do
         expect(response).to have_http_status(:unauthorized)
       end
     end
+
+    context "with a YouTube link" do
+      it "stores it" do
+        post "/api/v1/episodes",
+             params: { episode: episode_params.merge(youtube_url: "https://youtu.be/dQw4w9WgXcQ") },
+             headers: headers
+
+        expect(Episode.last.youtube_url).to eq("https://youtu.be/dQw4w9WgXcQ")
+      end
+    end
+  end
+
+  describe "GET /api/v1/episodes" do
+    it "lists every episode with its numbers, newest first", :aggregate_failures do
+      create(:episode, number: 1, title: "Erste Folge")
+      create(:episode, number: 2, title: "Entwurf", active: false, youtube_url: "https://youtu.be/dQw4w9WgXcQ",
+                       youtube_views: 1234, youtube_views_fetched_at: Time.zone.parse("2026-12-19 05:00"))
+
+      get "/api/v1/episodes", headers: headers
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body["episodes"].pluck("title")).to eq([ "Entwurf", "Erste Folge" ])
+      expect(response.parsed_body["episodes"].first).to include(
+        "number" => 2,
+        "active" => false,
+        "downloads_count" => 1,
+        "youtube_url" => "https://youtu.be/dQw4w9WgXcQ",
+        "youtube_views" => 1234,
+        "youtube_views_fetched_at" => "2026-12-19T05:00:00.000+01:00"
+      )
+    end
+
+    context "without a valid token" do
+      it "answers unauthorized" do
+        get "/api/v1/episodes"
+
+        expect(response).to have_http_status(:unauthorized)
+      end
+    end
+  end
+
+  describe "GET /api/v1/episodes/:id" do
+    it "shows the episode with its numbers", :aggregate_failures do
+      episode = create(:episode, youtube_url: "https://youtu.be/dQw4w9WgXcQ", youtube_views: 7)
+
+      get "/api/v1/episodes/#{episode.id}", headers: headers
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body["episode"]).to include(
+        "id" => episode.id,
+        "downloads_count" => 1,
+        "youtube_url" => "https://youtu.be/dQw4w9WgXcQ",
+        "youtube_views" => 7,
+        "youtube_views_fetched_at" => nil
+      )
+    end
+
+    context "with an unknown id" do
+      it "answers not found", :aggregate_failures do
+        get "/api/v1/episodes/0", headers: headers
+
+        expect(response).to have_http_status(:not_found)
+        expect(response.parsed_body).to eq("error" => "not_found", "message" => "Episode not found")
+      end
+    end
+
+    context "without a valid token" do
+      it "answers unauthorized" do
+        get "/api/v1/episodes/#{create(:episode).id}"
+
+        expect(response).to have_http_status(:unauthorized)
+      end
+    end
+  end
+
+  describe "PATCH /api/v1/episodes/:id" do
+    let(:episode) { create(:episode, number: 7, title: "Alter Titel") }
+
+    it "updates the episode and its slug", :aggregate_failures do
+      patch "/api/v1/episodes/#{episode.id}",
+            params: { episode: { title: "Neuer Titel", youtube_url: "https://youtu.be/dQw4w9WgXcQ" } },
+            headers: headers
+
+      expect(response).to have_http_status(:ok)
+      expect(episode.reload).to have_attributes(
+        title: "Neuer Titel", slug: "007-neuer-titel", youtube_url: "https://youtu.be/dQw4w9WgXcQ"
+      )
+      expect(response.parsed_body["episode"]).to include("slug" => "007-neuer-titel")
+    end
+
+    context "with attributes the API does not accept" do
+      it "ignores them" do
+        patch "/api/v1/episodes/#{episode.id}",
+              params: { episode: { title: "Neuer Titel", active: false, visible: false, number: 99, rss_feed: false } },
+              headers: headers
+
+        expect(episode.reload).to have_attributes(active: true, visible: true, number: 7, rss_feed: true)
+      end
+    end
+
+    context "with invalid attributes" do
+      it "explains the validation errors and keeps the episode", :aggregate_failures do
+        patch "/api/v1/episodes/#{episode.id}",
+              params: { episode: { title: "", youtube_url: "https://www.youtube.com/@wartenberger" } },
+              headers: headers
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(response.parsed_body["messages"]).to include(
+          "title" => [ "can't be blank" ], "youtube_url" => [ "is not a YouTube video URL" ]
+        )
+        expect(episode.reload).to have_attributes(title: "Alter Titel", slug: "007-alter-titel")
+      end
+    end
+
+    context "with audio sent as text instead of a file" do
+      it "explains that a file upload is needed", :aggregate_failures do
+        patch "/api/v1/episodes/#{episode.id}", params: { episode: { audio: "folge.mp3" } }, headers: headers
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(response.parsed_body["messages"]).to eq("audio" => [ "must be a file upload" ])
+      end
+    end
+
+    context "with an unknown id" do
+      it "answers not found" do
+        patch "/api/v1/episodes/0", params: { episode: { title: "Neuer Titel" } }, headers: headers
+
+        expect(response).to have_http_status(:not_found)
+      end
+    end
+
+    context "without a valid token" do
+      it "changes nothing", :aggregate_failures do
+        patch "/api/v1/episodes/#{episode.id}", params: { episode: { title: "Neuer Titel" } }
+
+        expect(response).to have_http_status(:unauthorized)
+        expect(episode.reload.title).to eq("Alter Titel")
+      end
+    end
   end
 end

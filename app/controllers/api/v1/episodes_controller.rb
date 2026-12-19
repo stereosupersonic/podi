@@ -2,7 +2,7 @@ module Api
   module V1
     class EpisodesController < BaseController
       PERMITTED_ATTRIBUTES = %i[
-        title description nodes published_on audio image chapter_marks transcript tag_list
+        title description nodes published_on audio image chapter_marks transcript tag_list youtube_url
       ].freeze
       FILE_ATTRIBUTES = %w[audio image].freeze
 
@@ -10,12 +10,31 @@ module Api
       # until a human ticks "Active" in the admin.
       DRAFT_ATTRIBUTES = { active: false, visible: true }.freeze
 
+      def index
+        @episodes = Episode.with_attached_audio.order(number: :desc)
+      end
+
+      def show
+        @episode = Episode.find(params[:id])
+      end
+
       def create
         return render_file_errors if text_instead_of_files.any?
 
         @episode = EpisodeCreator.call(episode_attributes: episode_params.merge(DRAFT_ATTRIBUTES))
         if @episode.persisted?
           render :show, status: :created, location: EpisodePresenter.new(@episode).episode_url
+        else
+          render_validation_errors
+        end
+      end
+
+      def update
+        return render_file_errors if text_instead_of_files.any?
+
+        @episode = Episode.find(params[:id])
+        if @episode.update(episode_params) && @episode.update(slug: @episode.build_slug)
+          render :show
         else
           render_validation_errors
         end
