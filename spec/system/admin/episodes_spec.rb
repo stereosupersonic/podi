@@ -27,6 +27,7 @@ describe "Administrate Episodes", type: :system do
                                                      "Duration",
                                                      "Filename",
                                                      "Downloads",
+                                                     "YouTube",
                                                      "Published on",
                                                      "",
                                                      "" ],
@@ -40,6 +41,7 @@ describe "Administrate Episodes", type: :system do
                                                      "00:00:03",
                                                      "test-001.mp3",
                                                      "1",
+                                                     "",
                                                      episode.published_on.strftime("%d.%m.%Y"),
                                                      "Edit",
                                                      "Show" ]
@@ -97,6 +99,7 @@ describe "Administrate Episodes", type: :system do
                                                      "Duration",
                                                      "Filename",
                                                      "Downloads",
+                                                     "YouTube",
                                                      "Published on",
                                                      "",
                                                      "" ],
@@ -110,6 +113,7 @@ describe "Administrate Episodes", type: :system do
                                                      "00:00:08",
                                                      "test-002.mp3",
                                                      "0",
+                                                     "",
                                                      published_on.strftime("%d.%m.%Y"),
                                                      "Edit",
                                                      "Show" ]
@@ -191,6 +195,7 @@ describe "Administrate Episodes", type: :system do
                                                      "Duration",
                                                      "Filename",
                                                      "Downloads",
+                                                     "YouTube",
                                                      "Published on",
                                                      "",
                                                      "" ],
@@ -204,6 +209,7 @@ describe "Administrate Episodes", type: :system do
                                                      "00:00:08",
                                                      "test-002.mp3",
                                                      "1",
+                                                     "",
                                                      1.day.ago.strftime("%d.%m.%Y"),
                                                      "Edit",
                                                      "Show" ],
@@ -217,6 +223,7 @@ describe "Administrate Episodes", type: :system do
                                                      "00:00:03",
                                                      "test-001.mp3",
                                                      "1",
+                                                     "",
                                                      Time.current.strftime("%d.%m.%Y"),
                                                      "Edit",
                                                      "Show" ]
@@ -226,6 +233,28 @@ describe "Administrate Episodes", type: :system do
       expect(episode2.chapter_marks.squish).to eq %(00:00:01 Intro
         00:00:41 Begrüßung der Leute
         00:01:30 Bereitstellung).squish
+    end
+
+    it "links a YouTube video and fetches the views of all episodes", :aggregate_failures do
+      episode = create(:episode, number: 1)
+
+      visit "/admin/episodes/#{episode.slug}/edit"
+      fill_in "Youtube url", with: "https://youtu.be/notavideo"
+      click_on "Save"
+      expect(page).to have_content "Youtube url is not a YouTube video URL"
+
+      fill_in "Youtube url", with: "https://youtu.be/dQw4w9WgXcQ"
+      click_on "Save"
+      expect(page).to have_content "Episode was successfully updated."
+      within("#episode-#{episode.id}") { expect(page).to have_link "not fetched", href: "https://youtu.be/dQw4w9WgXcQ" }
+
+      allow(FetchYoutubeViews).to receive(:call).and_return("dQw4w9WgXcQ" => 12_345)
+      click_on "Fetch all YouTube views"
+      expect(page).to have_content "Fetching the YouTube views of all episodes."
+      perform_enqueued_jobs_now!
+
+      visit "/admin/episodes"
+      within("#episode-#{episode.id}") { expect(page).to have_link "12,345", href: "https://youtu.be/dQw4w9WgXcQ" }
     end
 
     it "edits tags on an episode" do

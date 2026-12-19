@@ -14,6 +14,7 @@
         %th Duration
         %th Filename
         %th Downloads
+        %th YouTube
         %th Published on
         %th
         %th
@@ -43,8 +44,12 @@
                   .badge.rounded-pill{class: "text-bg-#{counter[:class]}", "data-bs-toggle" => "tooltip", "data-bs-placement" => "top", "title" => counter[:title]}
                     = link_to episode.episode_current_statistic&.send(counter[:counter]).to_i, admin_events_path(episode_id: episode.id, counter: counter[:counter])
 
+          %td
+            - if episode.youtube_url
+              = link_to episode.youtube_views_formatted, episode.youtube_url
           %td= episode.published_on
           %td= edit_button edit_admin_episode_path(episode)
           %td= show_button episode_path(episode)
   %br
   = add_button new_admin_episode_path
+  = button_to "Fetch all YouTube views", admin_youtube_views_path, class: "btn btn-secondary mt-2"

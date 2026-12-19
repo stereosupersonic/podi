@@ -1,4 +1,5 @@
 require "sidekiq/web"
+require "sidekiq/cron/web"
 
 Rails.application.routes.draw do
   constraints ->(request) { User.find_by(id: request.session[:user_id])&.admin? } do
@@ -14,6 +15,7 @@ Rails.application.routes.draw do
   namespace :admin do
     resources :statistics, only: %w[index]
     resources :episodes, only: %w[index show edit update new create]
+    resource :youtube_views, only: %w[create]
     resources :events, only: %w[index show]
     resource :setting, only: %w[edit update]
     resources :api_tokens, only: %w[index new create destroy]
@@ -26,7 +28,7 @@ Rails.application.routes.draw do
   namespace :api, defaults: { format: :json } do
     namespace :v1 do
       get "ping", to: "ping#show"
-      resources :episodes, only: %w[create]
+      resources :episodes, only: %w[index show create update]
       resources :tags, only: %w[index]
     end
   end

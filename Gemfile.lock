@@ -144,6 +144,9 @@ GEM
     connection_pool (2.5.5)
     content_disposition (1.0.0)
     crass (1.0.10)
+    cronex (0.15.0)
+      tzinfo
+      unicode (>= 0.4.4.5)
     dartsass-rails (0.5.1)
       railties (>= 6.0.0)
       sass-embedded (~> 1.63)
@@ -162,6 +165,8 @@ GEM
     ed25519 (1.4.0)
     erb (6.0.7)
     erubi (1.13.1)
+    et-orbi (1.4.2)
+      tzinfo
     factory_bot (6.6.0)
       activesupport (>= 6.1.0)
     factory_bot_rails (6.4.4)
@@ -176,6 +181,9 @@ GEM
       sassc (~> 2.0)
     foreman (0.90.0)
       thor (~> 1.4)
+    fugit (1.14.0)
+      et-orbi (~> 1.4)
+      raabro (~> 1.4)
     globalid (1.4.0)
       activesupport (>= 6.1)
     google-protobuf (4.36.2)
@@ -320,6 +328,7 @@ GEM
     public_suffix (7.1.0)
     puma (7.2.4)
       nio4r (~> 2.0)
+    raabro (1.5.0)
     racc (1.8.1)
     rack (3.2.9)
     rack-attack (6.8.0)
@@ -480,6 +489,11 @@ GEM
       logger
       rack (>= 2.2.4, < 3.3)
       redis-client (>= 0.23.0, < 1)
+    sidekiq-cron (2.4.0)
+      cronex (>= 0.13.0)
+      fugit (~> 1.8, >= 1.11.1)
+      globalid (>= 1.0.1)
+      sidekiq (>= 6.5.0)
     simple_form (5.4.1)
       actionpack (>= 7.0)
       activemodel (>= 7.0)
@@ -510,6 +524,7 @@ GEM
       railties (>= 7.1.0)
     tzinfo (2.0.6)
       concurrent-ruby (~> 1.0)
+    unicode (0.4.4.5)
     unicode-display_width (3.3.0)
       unicode-emoji (~> 4.3)
     unicode-emoji (4.3.0)
@@ -585,6 +600,7 @@ DEPENDENCIES
   shrine (~> 3.0)
   shrine-cloudinary (~> 1.1)
   sidekiq (~> 7.3)
+  sidekiq-cron (~> 2.4)
   simple_form
   simplecov
   stimulus-rails

@@ -1,0 +1,6 @@
+# Recurring jobs, loaded by sidekiq-cron when Sidekiq starts
+youtube_views:
+  cron: "0 5 * * * Europe/Berlin"
+  class: "YoutubeViewsJob"
+  active_job: true
+  description: "Fetches the YouTube views of every episode with a linked video"

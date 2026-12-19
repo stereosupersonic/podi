@@ -1,6 +1,7 @@
 # Podi API v1
 
-The Podi API lets a script or an AI agent create **draft** podcast episodes. A draft is never public on
+The Podi API lets a script or an AI agent create **draft** podcast episodes, change episodes, and read
+them with their download and YouTube numbers. A draft is never public on
 its own: it stays off the homepage, the episode list, search and the RSS feed until a human approves it
 in the admin. This is expected behaviour, not an error.
 
@@ -45,6 +46,7 @@ curl -s https://www.wartenberger.de/api/v1/ping -H "Authorization: Bearer $PODI_
 | `episode[transcript]` | no | WebVTT content (starts with `WEBVTT`) |
 | `episode[tag_list]` | no | Comma-separated, e.g. `Interview, Geschichte`. Reuse tags from `GET /tags` |
 | `episode[image]` | no | Cover image file: JPEG, PNG or WebP, exactly square, 1400–3000 px per side (Apple, Spotify) |
+| `episode[youtube_url]` | no | Link to the episode's YouTube video: `https://www.youtube.com/watch?v=…`, `https://youtu.be/…`, `/shorts/…` or `/live/…` |
 
 Any other field (for example `active`, `visible`, `number`, `slug`) is ignored. The episode number is
 always the next free number, and the slug is built from the zero-padded number and the title.
@@ -66,11 +68,42 @@ curl -s https://www.wartenberger.de/api/v1/episodes \
 { "episode": { "id": 87, "number": 42, "slug": "042-folge-ueber-den-markt",
   "title": "Folge über den Markt", "published_on": "2026-10-20",
   "active": false, "visible": true, "tags": ["Interview", "Markt"], "duration": null,
+  "downloads_count": 0, "youtube_url": null, "youtube_views": null, "youtube_views_fetched_at": null,
   "preview_url": "https://www.wartenberger.de/episodes/042-folge-ueber-den-markt" } }
 ```
 
 - `active: false` means waiting for human approval. Share `preview_url` with the person who approves it.
 - `duration` is `null` at first; it is filled in once the audio has been analysed.
+
+## Read episodes
+
+`GET /episodes` lists every episode, drafts included, newest number first, as `{ "episodes": [...] }`.
+`GET /episodes/:id` returns one as `{ "episode": {...} }`; `id` is the `id` from the create response.
+Both return the fields shown above.
+
+```sh
+curl -s https://www.wartenberger.de/api/v1/episodes/87 -H "Authorization: Bearer $PODI_TOKEN"
+```
+
+The numbers:
+
+| Field | Meaning |
+|---|---|
+| `downloads_count` | mp3 downloads from Podi since the episode went online. Requests by logged-in admins and repeated requests from one IP within two minutes don't count |
+| `youtube_views` | Views of the linked YouTube video. `null` without a link, before the first fetch, or when YouTube no longer knows the video |
+| `youtube_views_fetched_at` | When `youtube_views` was fetched. Podi fetches every morning at 05:00 (Berlin), and when an admin clicks "Fetch all YouTube views" |
+
+## Change an episode
+
+`PATCH /episodes/:id` takes the same fields as creating one, all optional; send only the ones to change.
+Changing the title changes the slug. `active`, `visible`, `number` and `rss_feed` are ignored: publishing
+stays a human decision in the admin. Answers `200 OK` with the episode, `404` for an unknown id.
+
+```sh
+curl -s -X PATCH https://www.wartenberger.de/api/v1/episodes/87 \
+  -H "Authorization: Bearer $PODI_TOKEN" \
+  -F "episode[youtube_url]=https://youtu.be/dQw4w9WgXcQ"
+```
 
 ## List tags
 
@@ -96,6 +129,7 @@ Every 4xx error has the same shape: `error` (a machine-readable code), and `mess
 |---|---|---|---|
 | 400 | `bad_request` | Fields not nested under `episode[...]` | Fix the request shape |
 | 401 | `unauthorized` | Token missing, wrong or revoked | Ask an admin for a valid token; don't retry |
+| 404 | `not_found` | No episode with this id | Check the id; `GET /episodes` lists them |
 | 422 | `validation_failed` | A field is invalid, or `audio`/`image` was sent as text instead of a file; `messages` lists them per field | Fix the listed fields and send again |
 | 429 | `rate_limited` | More than 60 requests a minute with your token, or 10 failed authentications a minute from your IP | Wait one minute |
 | 500 | — | Unexpected server error; the body is not JSON in this shape | Retry once later; if it persists, tell an admin |

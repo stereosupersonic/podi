@@ -2,24 +2,27 @@
 #
 # Table name: episodes
 #
-#  id              :bigint(8)        not null, primary key
-#  active          :boolean          default(FALSE)
-#  artwork_url     :string
-#  chapter_marks   :text
-#  description     :text             not null
-#  downloads_count :integer          default(0)
-#  image_data      :text
-#  nodes           :text
-#  number          :integer          default(0), not null, uniquely indexed
-#  published_on    :date             indexed
-#  rss_feed        :boolean          default(TRUE), indexed
-#  slug            :string           not null, uniquely indexed
-#  tags            :text             default([]), not null, is an Array, indexed
-#  title           :string           not null, uniquely indexed
-#  transcript      :text
-#  visible         :boolean          default(TRUE)
-#  created_at      :datetime         not null
-#  updated_at      :datetime         not null
+#  id                       :bigint(8)        not null, primary key
+#  active                   :boolean          default(FALSE)
+#  artwork_url              :string
+#  chapter_marks            :text
+#  description              :text             not null
+#  downloads_count          :integer          default(0)
+#  image_data               :text
+#  nodes                    :text
+#  number                   :integer          default(0), not null, uniquely indexed
+#  published_on             :date             indexed
+#  rss_feed                 :boolean          default(TRUE), indexed
+#  slug                     :string           not null, uniquely indexed
+#  tags                     :text             default([]), not null, is an Array, indexed
+#  title                    :string           not null, uniquely indexed
+#  transcript               :text
+#  visible                  :boolean          default(TRUE)
+#  youtube_url              :string
+#  youtube_views            :integer
+#  youtube_views_fetched_at :datetime
+#  created_at               :datetime         not null
+#  updated_at               :datetime         not null
 #
 class Episode < ApplicationRecord
   include ImageUploader::Attachment(:image)
@@ -38,6 +41,7 @@ class Episode < ApplicationRecord
     visible
     rss_feed
     tag_list
+    youtube_url
   ].freeze
 
   def tag_list
@@ -65,6 +69,7 @@ class Episode < ApplicationRecord
   }
 
   normalizes :title, with: ->(title) { title.strip }
+  normalizes :youtube_url, with: ->(url) { url.strip.presence }
 
   validates(:number, :title, :description, :nodes, :published_on, presence: true)
 
@@ -76,6 +81,7 @@ class Episode < ApplicationRecord
 
   validates(:audio, presence: true)
   validate(:audio_must_be_mp3)
+  validate(:youtube_url_must_link_a_video)
 
   has_one_attached :audio
 
@@ -97,6 +103,10 @@ class Episode < ApplicationRecord
     audio.blob.byte_size if audio.attached?
   end
 
+  def youtube_video_id
+    YoutubeUrl.new(youtube_url).video_id
+  end
+
   def build_slug
     return if number.blank? || title.blank?
 
@@ -110,5 +120,11 @@ class Episode < ApplicationRecord
     return if audio.content_type == "audio/mpeg"
 
     errors.add(:audio, "must be an MP3 file (audio/mpeg)")
+  end
+
+  def youtube_url_must_link_a_video
+    return if youtube_url.blank? || youtube_video_id
+
+    errors.add(:youtube_url, "is not a YouTube video URL")
   end
 end
