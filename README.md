@@ -22,7 +22,17 @@ rake sitemap:refresh
 ## API
 
 Admins create API tokens under Admin → API Tokens. The token-authenticated API creates draft episodes
-that stay unlisted until approved in the admin. See [docs/api.md](docs/api.md).
+that stay unlisted until approved in the admin, changes episodes, and reads them with their downloads and
+YouTube views. See [docs/api.md](docs/api.md).
+
+## YouTube views
+
+An episode can link its YouTube video (`youtube_url`, in the admin form or through the API).
+`YoutubeViewsJob` fetches the views of all linked videos from the YouTube Data API v3 every morning at
+05:00 Berlin time (sidekiq-cron, `config/schedule.yml`), and when an admin clicks "Fetch all YouTube
+views" in the episode list. It needs `YOUTUBE_API_KEY`: an API key of a Google Cloud project with the
+YouTube Data API v3 enabled, in `.env` locally and in `.kamal/secrets` and the GitHub secrets in
+production. One request covers 50 videos and costs one unit of the daily quota of 10,000.
 
 ### Checking a deployment
 

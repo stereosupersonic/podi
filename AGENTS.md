@@ -98,7 +98,8 @@ not reach.
 - **Presenters** (`app/presenters/`) inherit from `ApplicationPresenter` (a `SimpleDelegator`). Use `o`
   for the wrapped object and `h` for view helpers, and wrap collections with `EpisodePresenter.wrap(records)`.
   View formatting belongs here, never in models or controller helpers.
-- **Jobs** (`app/jobs/`) run on Sidekiq through Active Job.
+- **Jobs** (`app/jobs/`) run on Sidekiq through Active Job. Recurring jobs are listed in
+  `config/schedule.yml`, which sidekiq-cron loads when Sidekiq starts; `/sidekiq` shows them under "Cron".
 - **Statistics** come from PostgreSQL views managed by Scenic (`db/views/`), read through the read-only
   models `EpisodeStatistic` and `EpisodeCurrentStatistic`. All time windows (`a12h`, `a1d`, `a7d`, …)
   are computed in the view SQL, so a new window means a new view version. Change a view with a new
@@ -156,7 +157,17 @@ this, `EpisodeCreator` (shared with the admin) doesn't know about it. Responses 
 jbuilder (`app/views/api/v1/`). Rate limits (60 requests a minute per token, 10 failed
 authentications a minute per IP) live in `Api::V1::BaseController` and count in `Rails.cache`, not in
 Rack::Attack, because they depend on the authentication result. Endpoints: `GET ping`,
-`POST episodes`, `GET tags`. Documentation: `docs/api.md`.
+`GET episodes`, `GET episodes/:id`, `POST episodes`, `PATCH episodes/:id`, `GET tags`. `PATCH` permits the
+same fields as `POST` (`PERMITTED_ATTRIBUTES`), so the API can never publish. Documentation: `docs/api.md`.
+
+### YouTube Views
+
+`Episode#youtube_url` links the episode's video; `YoutubeUrl` reads the video id from it, and the model
+rejects a URL without one. `YoutubeViewsJob` asks `FetchYoutubeViews` (YouTube Data API v3, 50 videos per
+request, `YOUTUBE_API_KEY`) for the views and stores them with `update_columns` in `youtube_views` and
+`youtube_views_fetched_at`, so an episode that fails a validation still gets its numbers. It runs daily
+at 05:00 Berlin time from `config/schedule.yml` and from the "Fetch all YouTube views" button
+(`Admin::YoutubeViewsController`). Specs stub `FetchYoutubeViews` or `Net::HTTP`, never call YouTube.
 
 ### Download Tracking
 
