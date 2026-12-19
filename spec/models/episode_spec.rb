@@ -192,6 +192,21 @@ RSpec.describe Episode, type: :model do
       end
     end
 
+    context "with show notes over Apple's limit" do
+      it "is valid, because the feed links the show notes instead" do
+        expect(build(:episode, nodes: "* [Link](https://www.wartenberger.de/#{'a' * 100})\n" * 40)).to be_valid
+      end
+    end
+
+    context "with a description over Apple's limit even without show notes" do
+      it "asks to shorten the description or the chapters" do
+        episode = build(:episode, description: "a" * 4000)
+        episode.valid?
+
+        expect(episode.errors[:description].first).to end_with("Shorten the description or the chapters")
+      end
+    end
+
     context "with umlauts under 4000 characters but over 4000 bytes" do
       it "is invalid" do
         expect(build(:episode, description: "ü" * 1900)).not_to be_valid

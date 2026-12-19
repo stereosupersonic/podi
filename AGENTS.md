@@ -145,8 +145,9 @@ Other `Episode` details:
   `ImageUploader` rejects anything else. The `artwork_url` column only serves episodes 001–019 from
   before the uploads and is no longer editable.
 - The RSS description of an episode (description, chapters, show notes and the contact block from the
-  settings) may be at most 4000 bytes. `FeedDescriptionSizeValidator` checks it on save, so episode
-  specs need a `Setting` record.
+  settings) may be at most 4000 bytes. When the show notes would push it over, `EpisodeFeedPresenter`
+  replaces them with a link to the episode page. `FeedDescriptionSizeValidator` checks the result on
+  save, so only description and chapters can still be too long, and episode specs need a `Setting` record.
 
 ### External API
 

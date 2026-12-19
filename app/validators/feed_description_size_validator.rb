@@ -1,5 +1,5 @@
-# Podcast apps get the episode description from the RSS feed, built from the description, chapters,
-# show notes and the contact block. Only the rendered result can be measured against Apple's limit.
+# Measures the feed description exactly as podcast apps get it. Show notes that don't fit become a link,
+# so only the description and chapters can still push it over Apple's limit.
 class FeedDescriptionSizeValidator < ActiveModel::Validator
   def validate(episode)
     return if episode.description.blank?
@@ -9,6 +9,6 @@ class FeedDescriptionSizeValidator < ActiveModel::Validator
     return if size <= limit
 
     episode.errors.add(:description, "makes the RSS feed description #{size} bytes, #{size - limit} more " \
-                                     "than Apple allows (#{limit}). Shorten the description or show notes")
+                                     "than Apple allows (#{limit}). Shorten the description or the chapters")
   end
 end

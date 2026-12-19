@@ -117,6 +117,32 @@ RSpec.describe EpisodeFeedPresenter, type: :model do
     expect(presenter.description_with_show_notes_text).to be_valid_encoding
   end
 
+  context "with show notes that make the description too long for Apple" do
+    let(:nodes) { "* [Ein langer Link](https://www.wartenberger.de/#{'a' * 100})\n" * 40 }
+    let(:show_notes_link) { "http://wartenberger.test.com/episodes/#{episode.slug}" }
+
+    it "links the show notes on the website instead", :aggregate_failures do
+      html = presenter.description_with_show_notes_html
+
+      expect(html).to include(%(<h3>Show Notes</h3>\n\n<p><a href="#{show_notes_link}">#{show_notes_link}</a></p>))
+      expect(html).not_to include("Ein langer Link")
+      expect(html.bytesize).to be <= 4000
+    end
+
+    it "keeps the description, chapters and contact block", :aggregate_failures do
+      html = presenter.description_with_show_notes_html
+
+      expect(html).to include("we talk about bikes and things", "(00:01:00) Begrüßung", "<h2>Kontakt</h2>")
+    end
+
+    it "links the show notes in the plain text description too", :aggregate_failures do
+      text = presenter.description_with_show_notes_text
+
+      expect(text).to include(show_notes_link)
+      expect(text).not_to include("Ein langer Link")
+    end
+  end
+
   context "without a Twitter URL in the settings" do
     before { setting.update!(twitter_url: "") }
 
