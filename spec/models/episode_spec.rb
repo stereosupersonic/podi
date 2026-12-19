@@ -2,24 +2,27 @@
 #
 # Table name: episodes
 #
-#  id              :bigint(8)        not null, primary key
-#  active          :boolean          default(FALSE)
-#  artwork_url     :string
-#  chapter_marks   :text
-#  description     :text             not null
-#  downloads_count :integer          default(0)
-#  image_data      :text
-#  nodes           :text
-#  number          :integer          default(0), not null, uniquely indexed
-#  published_on    :date             indexed
-#  rss_feed        :boolean          default(TRUE), indexed
-#  slug            :string           not null, uniquely indexed
-#  tags            :text             default([]), not null, is an Array, indexed
-#  title           :string           not null, uniquely indexed
-#  transcript      :text
-#  visible         :boolean          default(TRUE)
-#  created_at      :datetime         not null
-#  updated_at      :datetime         not null
+#  id                       :bigint(8)        not null, primary key
+#  active                   :boolean          default(FALSE)
+#  artwork_url              :string
+#  chapter_marks            :text
+#  description              :text             not null
+#  downloads_count          :integer          default(0)
+#  image_data               :text
+#  nodes                    :text
+#  number                   :integer          default(0), not null, uniquely indexed
+#  published_on             :date             indexed
+#  rss_feed                 :boolean          default(TRUE), indexed
+#  slug                     :string           not null, uniquely indexed
+#  tags                     :text             default([]), not null, is an Array, indexed
+#  title                    :string           not null, uniquely indexed
+#  transcript               :text
+#  visible                  :boolean          default(TRUE)
+#  youtube_url              :string
+#  youtube_views            :integer
+#  youtube_views_fetched_at :datetime
+#  created_at               :datetime         not null
+#  updated_at               :datetime         not null
 #
 require "rails_helper"
 
@@ -277,6 +280,36 @@ RSpec.describe Episode, type: :model do
 
     it "is nil without a title" do
       expect(described_class.new(number: 42).build_slug).to be_nil
+    end
+  end
+
+  describe "#youtube_url" do
+    it "accepts a YouTube video URL" do
+      expect(build(:episode, youtube_url: "https://youtu.be/dQw4w9WgXcQ")).to be_valid
+    end
+
+    it "is optional" do
+      expect(build(:episode, youtube_url: "")).to be_valid
+    end
+
+    it "stores a blank value as nil" do
+      expect(build(:episode, youtube_url: "  ").youtube_url).to be_nil
+    end
+
+    context "with a URL that names no YouTube video" do
+      it "is invalid", :aggregate_failures do
+        episode = build(:episode, youtube_url: "https://www.youtube.com/@wartenberger")
+
+        expect(episode).not_to be_valid
+        expect(episode.errors[:youtube_url]).to eq([ "is not a YouTube video URL" ])
+      end
+    end
+  end
+
+  describe "#youtube_video_id" do
+    it "is the id of the linked video" do
+      expect(build(:episode, youtube_url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ").youtube_video_id)
+        .to eq("dQw4w9WgXcQ")
     end
   end
 

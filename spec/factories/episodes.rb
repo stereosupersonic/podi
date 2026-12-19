@@ -2,24 +2,27 @@
 #
 # Table name: episodes
 #
-#  id              :bigint(8)        not null, primary key
-#  active          :boolean          default(FALSE)
-#  artwork_url     :string
-#  chapter_marks   :text
-#  description     :text             not null
-#  downloads_count :integer          default(0)
-#  image_data      :text
-#  nodes           :text
-#  number          :integer          default(0), not null, uniquely indexed
-#  published_on    :date             indexed
-#  rss_feed        :boolean          default(TRUE), indexed
-#  slug            :string           not null, uniquely indexed
-#  tags            :text             default([]), not null, is an Array, indexed
-#  title           :string           not null, uniquely indexed
-#  transcript      :text
-#  visible         :boolean          default(TRUE)
-#  created_at      :datetime         not null
-#  updated_at      :datetime         not null
+#  id                       :bigint(8)        not null, primary key
+#  active                   :boolean          default(FALSE)
+#  artwork_url              :string
+#  chapter_marks            :text
+#  description              :text             not null
+#  downloads_count          :integer          default(0)
+#  image_data               :text
+#  nodes                    :text
+#  number                   :integer          default(0), not null, uniquely indexed
+#  published_on             :date             indexed
+#  rss_feed                 :boolean          default(TRUE), indexed
+#  slug                     :string           not null, uniquely indexed
+#  tags                     :text             default([]), not null, is an Array, indexed
+#  title                    :string           not null, uniquely indexed
+#  transcript               :text
+#  visible                  :boolean          default(TRUE)
+#  youtube_url              :string
+#  youtube_views            :integer
+#  youtube_views_fetched_at :datetime
+#  created_at               :datetime         not null
+#  updated_at               :datetime         not null
 #
 
 FactoryBot.define do
