@@ -56,6 +56,10 @@ class EpisodePresenter < ApplicationPresenter
     h.format_duration seconds: o.duration
   end
 
+  def youtube_views_formatted
+    o.youtube_views ? h.number_with_delimiter(o.youtube_views) : "not fetched"
+  end
+
   def audio_filename_formatted
     o.audio.filename.to_s
   end

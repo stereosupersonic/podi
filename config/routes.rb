@@ -15,6 +15,7 @@ Rails.application.routes.draw do
   namespace :admin do
     resources :statistics, only: %w[index]
     resources :episodes, only: %w[index show edit update new create]
+    resource :youtube_views, only: %w[create]
     resources :events, only: %w[index show]
     resource :setting, only: %w[edit update]
     resources :api_tokens, only: %w[index new create destroy]
