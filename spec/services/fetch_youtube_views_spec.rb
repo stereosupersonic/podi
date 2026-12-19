@@ -2,7 +2,7 @@ require "rails_helper"
 
 RSpec.describe FetchYoutubeViews do
   let(:http) { instance_double(Net::HTTP) }
-  let(:request_path) { "/youtube/v3/videos?id=aaaaaaaaaaa%2Cbbbbbbbbbbb&key=secret&part=statistics" }
+  let(:request_path) { "/youtube/v3/videos?id=aaaaaaaaaaa%2Cbbbbbbbbbbb&part=statistics" }
 
   before do
     stub_const("ENV", ENV.to_h.merge("YOUTUBE_API_KEY" => "secret"))
@@ -14,7 +14,7 @@ RSpec.describe FetchYoutubeViews do
   def youtube_answers(response_class, code, body)
     response = response_class.new("1.1", code, "")
     allow(response).to receive(:body).and_return(body)
-    allow(http).to receive(:get).with(request_path).and_return(response)
+    allow(http).to receive(:get).with(request_path, "X-goog-api-key" => "secret").and_return(response)
   end
 
   it "returns the views per video id" do

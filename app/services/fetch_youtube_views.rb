@@ -22,14 +22,15 @@ class FetchYoutubeViews < BaseService
     JSON.parse(response.body).fetch("items")
   end
 
+  # The key goes in a header, so it never shows up in a logged URL.
   def request
     Net::HTTP.start(ENDPOINT.host, ENDPOINT.port, **CONNECTION_OPTIONS) do |http|
-      http.get("#{ENDPOINT.path}?#{query}")
+      http.get("#{ENDPOINT.path}?#{query}", "X-goog-api-key" => api_key)
     end
   end
 
   def query
-    { part: "statistics", id: video_ids.join(","), key: api_key }.to_query
+    { part: "statistics", id: video_ids.join(",") }.to_query
   end
 
   def api_key
