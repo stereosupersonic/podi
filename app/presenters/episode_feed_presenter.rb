@@ -28,15 +28,9 @@ class EpisodeFeedPresenter < EpisodePresenter
   end
 
   # Apple allows up to 4000 bytes and some HTML (<p>, <ol>, <ul>, <li>, <a>), wrapped in CDATA.
+  # Show notes that don't fit are replaced by a link to the episode page.
   def description_with_show_notes_html
-    [].tap do |result|
-      result << render_markdown_to_html(o.description)
-      result << render_markdown_to_html(chapter_list_html) if chapter_marks.present?
-
-      result << render_markdown_to_html(show_notes) if o.nodes.present?
-
-      result << stay_in_contact_html
-    end.join("<br />").html_safe
+    (show_notes_fit? ? description_html(show_notes) : description_html(show_notes_link)).html_safe
   end
 
   # Apple allows up to 4000 bytes, and umlauts take two bytes each.
@@ -45,7 +39,7 @@ class EpisodeFeedPresenter < EpisodePresenter
       result << render_markdown_to_plain_text(o.description)
       result << render_markdown_to_plain_text(chapter_list) if chapter_marks.present?
 
-      result << render_markdown_to_plain_text(show_notes) if o.nodes.present?
+      result << render_markdown_to_plain_text(show_notes_fit? ? show_notes : show_notes_link) if o.nodes.present?
 
       result << render_markdown_to_plain_text(stay_in_contact_markdown)
     end.join("\n").truncate_bytes(MAX_DESCRIPTION_BYTES)
@@ -61,6 +55,10 @@ class EpisodeFeedPresenter < EpisodePresenter
 
   def show_notes
     [ "### Show Notes", o.nodes.presence ].join("\n")
+  end
+
+  def show_notes_link
+    "### Show Notes\n[#{episode_url}](#{episode_url})"
   end
 
   def sanitized_chapter_marks
@@ -122,6 +120,23 @@ class EpisodeFeedPresenter < EpisodePresenter
   end
 
   private
+
+  def show_notes_fit?
+    return @show_notes_fit if defined?(@show_notes_fit)
+
+    @show_notes_fit = description_html(show_notes).bytesize <= MAX_DESCRIPTION_BYTES
+  end
+
+  def description_html(show_notes_markdown)
+    [].tap do |result|
+      result << render_markdown_to_html(o.description)
+      result << render_markdown_to_html(chapter_list_html) if chapter_marks.present?
+
+      result << render_markdown_to_html(show_notes_markdown) if o.nodes.present?
+
+      result << stay_in_contact_html
+    end.join("<br />")
+  end
 
   def render_markdown_to_html(text)
     sanitize(markdown_processor.render(text), tags: ApplicationHelper::MARKDOWN_TAGS)
