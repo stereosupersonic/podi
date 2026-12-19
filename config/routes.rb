@@ -1,4 +1,5 @@
 require "sidekiq/web"
+require "sidekiq/cron/web"
 
 Rails.application.routes.draw do
   constraints ->(request) { User.find_by(id: request.session[:user_id])&.admin? } do

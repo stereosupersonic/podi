@@ -54,6 +54,7 @@ gem "scenic", "~> 1.7" # for views in db
 
 gem "redis", ">= 4.0.1"
 gem "sidekiq", "~> 7.3"
+gem "sidekiq-cron", "~> 2.4"
 # Reduces boot times through caching; required in config/boot.rb
 gem "bootsnap", require: false
 
