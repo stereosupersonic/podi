@@ -176,9 +176,9 @@ at 05:00 Berlin time from `config/schedule.yml` and from the "Fetch all YouTube 
 then publishes the `track_mp3_downloads` notification and redirects to the CDN URL.
 `config/initializers/register_events.rb` subscribes and enqueues `Mp3EventJob`, which parses the user
 agent, creates an `Event` and enqueues `GeoDataJob`. Logged-in users and `?notracking=1` are not
-tracked. Bots (DeviceDetector's `bot?`, plus `Mp3EventJob::BOT_USER_AGENTS` for the ones it misses) are
-stored with `client_bot: true` but don't increase `downloads_count`. The statistics views still count
-every event.
+tracked. `DetectBot` decides what is a bot: DeviceDetector's `bot?`, plus `BOT_USER_AGENTS` for the
+ones it misses. Bots are stored with `client_bot: true` but don't increase `downloads_count`. The
+statistics views still count every event.
 
 ### Settings
 

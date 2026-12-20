@@ -30,7 +30,7 @@ RSpec.describe Mp3EventJob, type: :job do
                     device_brand: "",
                     device_type: "",
                     bot?: false)
-    expect(DeviceDetector).to receive(:new).with("my ua").and_return(client)
+    allow(DeviceDetector).to receive(:new).with("my ua").and_return(client)
     expect(GeoDataJob).not_to receive(:perform_later)
     expect do
       perform_enqueued_jobs do
@@ -60,36 +60,12 @@ RSpec.describe Mp3EventJob, type: :job do
       end
     end
 
-    context "with the SOND link checker" do
+    context "with a bot from the own list" do
       let(:user_agent) { "SOND-LinkCheck/1.0 (+https://sond.com/link-check)" }
 
       it "stores the event as a bot without counting it", :aggregate_failures do
         expect { perform }.not_to(change { episode.reload.downloads_count })
         expect(Event.last.data["client_bot"]).to be(true)
-      end
-    end
-
-    context "with the Guzzle HTTP library" do
-      let(:user_agent) { "GuzzleHttp/7" }
-
-      it "does not count the download" do
-        expect { perform }.not_to(change { episode.reload.downloads_count })
-      end
-    end
-
-    context "with the Podchaser language downloader" do
-      let(:user_agent) { "podchaser-language-downloader/1.0" }
-
-      it "does not count the download" do
-        expect { perform }.not_to(change { episode.reload.downloads_count })
-      end
-    end
-
-    context "with a podcast feed reader" do
-      let(:user_agent) { "Mozilla/5.0 (compatible; PodcastFeedReader/1.0)" }
-
-      it "does not count the download" do
-        expect { perform }.not_to(change { episode.reload.downloads_count })
       end
     end
   end
