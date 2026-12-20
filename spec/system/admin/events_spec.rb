@@ -23,17 +23,17 @@ describe "Events", type: :system do
                                                    [ "Date",
                                                      "Episode",
                                                      "Info",
-                                                     "Geo Info",
+                                                     "Bot",
                                                      "" ],
                                                    [ "01.01.2021 21:00",
                                                      "001 Soli Wartenberg",
                                                      "127.0.0.1 - Chrome - desktop",
-                                                     "Germany - Bavaria - 85368 - Moosburg - Deutsche Telekom AG",
+                                                     "No",
                                                      "Show" ],
                                                    [ "11.07.2012 21:00",
                                                      "001 Soli Wartenberg",
                                                      "127.0.0.1 - Chrome - desktop",
-                                                     "",
+                                                     "No",
                                                      "Show" ]
                                                  ])
       within "#event-#{event.id}" do
@@ -45,6 +45,14 @@ describe "Events", type: :system do
 
       expect(page).to have_selector "h3", text: "Data"
       expect(page).to have_content "client_name: Chrome"
+    end
+
+    it "marks bot events" do
+      event = create(:event, :bot)
+
+      visit "/admin/events"
+
+      within("#event-#{event.id}") { expect(page).to have_css "td", exact_text: "Yes" }
     end
 
     it "filter overview page by episode" do
@@ -63,12 +71,12 @@ describe "Events", type: :system do
                                                    [ "Date",
                                                      "Episode",
                                                      "Info",
-                                                     "Geo Info",
+                                                     "Bot",
                                                      "" ],
                                                    [ "01.01.2021 21:00",
                                                      "001 Soli Wartenberg",
                                                      "127.0.0.1 - Chrome - desktop",
-                                                     "Germany - Bavaria - 85368 - Moosburg - Deutsche Telekom AG",
+                                                     "No",
                                                      "Show" ]
                                                  ])
     end

@@ -12,7 +12,7 @@
       %th Date
       %th Episode
       %th Info
-      %th Geo Info
+      %th Bot
       %th
   %tbody
     - @events.each do |event|
@@ -20,7 +20,7 @@
         %td= event.downloaded_at
         %td= event.episode_title
         %td= event.info
-        %td= event.geo_info
+        %td= event.bot? ? "Yes" : "No"
         %td= show_button admin_event_path(event)
 
 = will_paginate @event_records, renderer: WillPaginate::ActionView::BootstrapLinkRenderer
