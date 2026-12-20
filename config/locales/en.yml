@@ -32,6 +32,8 @@
 en:
   hello: "Hello world"
   episodes:
+    show:
+      watch_on_youtube: "Watch on YouTube"
     search:
       placeholder: "Search episodes..."
       results_count:
