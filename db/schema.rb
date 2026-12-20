@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_19_181023) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_20_112007) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_stat_statements"
@@ -205,7 +205,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_181023) do
           END) AS a24m,
       count(ev.id) AS cnt
      FROM (episodes e
-       LEFT JOIN events ev ON ((e.id = ev.episode_id)))
+       LEFT JOIN events ev ON (((e.id = ev.episode_id) AND ((ev.data ->> 'client_bot'::text) IS DISTINCT FROM 'true'::text))))
     GROUP BY e.id
     ORDER BY (count(
           CASE
@@ -283,7 +283,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_181023) do
           END) AS a24m,
       count(ev.id) AS cnt
      FROM (episodes e
-       LEFT JOIN events ev ON ((e.id = ev.episode_id)))
+       LEFT JOIN events ev ON (((e.id = ev.episode_id) AND ((ev.data ->> 'client_bot'::text) IS DISTINCT FROM 'true'::text))))
     WHERE (e.published_on >= ( SELECT events.created_at
              FROM events
             ORDER BY events.created_at

@@ -177,8 +177,8 @@ then publishes the `track_mp3_downloads` notification and redirects to the CDN U
 `config/initializers/register_events.rb` subscribes and enqueues `Mp3EventJob`, which parses the user
 agent, creates an `Event` and enqueues `GeoDataJob`. Logged-in users and `?notracking=1` are not
 tracked. `BotDetector` decides what is a bot: DeviceDetector's `bot?`, plus `BOT_USER_AGENTS` for the
-ones it misses. Bots are stored with `client_bot: true` but don't increase `downloads_count`. The
-statistics views still count every event.
+ones it misses. Bots are stored with `client_bot: true` but neither increase `downloads_count` nor count
+in the statistics views.
 
 ### Settings
 
