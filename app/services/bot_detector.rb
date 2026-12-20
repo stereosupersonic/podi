@@ -1,4 +1,4 @@
-class DetectBot < BaseService
+class BotDetector < BaseService
   # Bots DeviceDetector doesn't know, found in the download events.
   BOT_USER_AGENTS = /SOND-LinkCheck|GuzzleHttp|podchaser-language-downloader|PodcastFeedReader/i
 

@@ -11,7 +11,7 @@ class Mp3EventJob < ApplicationJob
     data[:client_device_name] = client.device_name
     data[:client_device_brand] = client.device_brand
     data[:client_device_type] = client.device_type
-    data[:client_bot] = DetectBot.call(user_agent: data[:user_agent])
+    data[:client_bot] = BotDetector.call(user_agent: data[:user_agent])
 
     episode.increment! :downloads_count unless data[:client_bot]
     Event.create! data: data, episode: episode, downloaded_at: payload[:downloaded_at]

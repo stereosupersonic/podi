@@ -1,6 +1,6 @@
 require "rails_helper"
 
-RSpec.describe DetectBot do
+RSpec.describe BotDetector do
   it "recognises a bot DeviceDetector knows" do
     expect(described_class.call(user_agent: "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"))
       .to be(true)
