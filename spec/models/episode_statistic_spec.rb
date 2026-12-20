@@ -48,4 +48,16 @@ RSpec.describe EpisodeStatistic, type: :model do
       expect(statistic.cnt).to eq(1)
     end
   end
+
+  context "with bot requests" do
+    before do
+      create(:event, episode: episode)
+      create(:event, :bot, episode: episode)
+    end
+
+    it "counts only the downloads", :aggregate_failures do
+      expect(statistic.cnt).to eq(1)
+      expect(statistic.a1d).to eq(1)
+    end
+  end
 end
