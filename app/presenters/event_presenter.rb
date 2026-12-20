@@ -18,14 +18,8 @@ class EventPresenter < ApplicationPresenter
     ].compact.join(" - ")
   end
 
-  def geo_info
-    [
-      geo_data[:country],
-      geo_data[:county],
-      geo_data[:plz],
-      geo_data[:city],
-      geo_data[:isp]
-    ].compact.join(" - ")
+  def bot?
+    data[:client_bot] == true
   end
 
   def episode_title

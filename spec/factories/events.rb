@@ -45,5 +45,15 @@ FactoryBot.define do
         isp: "Deutsche Telekom AG"
       }
     end
+
+    trait :bot do
+      data do
+        {
+          user_agent: "SOND-LinkCheck/1.0 (+https://sond.com/link-check)",
+          remote_ip: "136.115.31.125",
+          client_bot: true
+        }
+      end
+    end
   end
 end
