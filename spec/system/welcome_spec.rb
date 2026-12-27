@@ -48,6 +48,17 @@ describe "welcome", type: :system do
       expect(page).to have_meta "twitter:creator", "@WartenbergerPod"
     end
 
+    { "de" => "de_DE", "en" => "en_US", "en-gb" => "en_GB" }.each do |language, locale|
+      it "derives the og:locale #{locale} from the language #{language}" do
+        setting.update!(language: language)
+
+        visit "/"
+
+        expect(page).to have_css("html[lang='#{language}']")
+        expect(page).to have_meta("og:locale", locale)
+      end
+    end
+
     it "shows the about page" do
       visit "/"
       click_link "Über uns"
