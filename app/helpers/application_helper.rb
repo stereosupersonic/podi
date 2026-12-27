@@ -70,4 +70,14 @@ module ApplicationHelper
   def markdown_processor
     @markdown_processor ||= Redcarpet::Markdown.new(Redcarpet::Render::HTML, autolink: true, tables: true)
   end
+
+  # Open Graph wants language_TERRITORY (https://ogp.me/#optional), but the setting may be a bare "de".
+  # The language code then doubles as the territory, except for English. A language whose country has
+  # another code needs the region in the setting ("sv-SE").
+  def og_locale(language_tag)
+    language, _, territory = language_tag.downcase.partition(/[-_]/)
+    territory = territory.presence || (language == "en" ? "us" : language)
+
+    "#{language}_#{territory.upcase}"
+  end
 end
